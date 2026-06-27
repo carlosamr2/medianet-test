@@ -1,0 +1,82 @@
+{
+  "_comment": "EJEMPLO DEMOSTRATIVO — configuración hipotética de Claude Code para escalar el agente de Día 1 hacia un asistente bancario con tool use vía MCP. NO es ejecutable tal cual; los servers están como placeholder para ilustrar el path de evolución.",
+
+  "_documentacion": "Ver ai/agent/README.md sección 'Escalamiento futuro'. En Día 1 solo está implementado el componente LlmResumenGenerator (resumen). Esta config muestra cómo se conectaría Claude Code (u otro cliente MCP) si en Día 2-3 se quisiera dar al modelo capacidad de invocar las APIs del backend como tools.",
+
+  "mcpServers": {
+    "banco-cliente-svc": {
+      "_comment": "Wrapper MCP sobre cliente-svc. Expondría: listar_clientes, buscar_cliente, crear_cliente, etc. Cada tool MCP es un endpoint REST con metadata JSON Schema.",
+      "command": "node",
+      "args": ["./mcp-servers/cliente-svc-wrapper/index.js"],
+      "env": {
+        "CLIENTE_SVC_BASE_URL": "http://localhost:8081",
+        "MCP_LOG_LEVEL": "info"
+      }
+    },
+
+    "banco-cuenta-svc": {
+      "_comment": "Wrapper MCP sobre cuenta-svc. Tools: obtener_reporte, registrar_movimiento (con Idempotency-Key auto-generada), consultar_saldo, listar_movimientos.",
+      "command": "node",
+      "args": ["./mcp-servers/cuenta-svc-wrapper/index.js"],
+      "env": {
+        "CUENTA_SVC_BASE_URL": "http://localhost:8082",
+        "MCP_LOG_LEVEL": "info",
+        "MCP_REQUIRE_IDEMPOTENCY_KEY": "true"
+      }
+    },
+
+    "banco-auditoria": {
+      "_comment": "Server MCP de solo-lectura sobre la tabla de auditoría. Permite al agente revisar histórico antes de proponer movimientos, pero nunca mutar.",
+      "command": "node",
+      "args": ["./mcp-servers/auditoria-readonly/index.js"],
+      "env": {
+        "DB_URL": "jdbc:postgresql://localhost:5432/banco",
+        "DB_SCHEMA": "cuenta",
+        "READ_ONLY": "true"
+      }
+    }
+  },
+
+  "permissions": {
+    "_comment": "Política de permisos. En contexto bancario, mutaciones requieren confirmación explícita del humano. Lecturas pueden ser auto-allowed.",
+    "allow": [
+      "mcp__banco-cliente-svc__listar_clientes",
+      "mcp__banco-cliente-svc__buscar_cliente",
+      "mcp__banco-cuenta-svc__obtener_reporte",
+      "mcp__banco-cuenta-svc__consultar_saldo",
+      "mcp__banco-cuenta-svc__listar_movimientos",
+      "mcp__banco-auditoria__*"
+    ],
+    "ask": [
+      "mcp__banco-cliente-svc__crear_cliente",
+      "mcp__banco-cliente-svc__actualizar_cliente",
+      "mcp__banco-cuenta-svc__registrar_movimiento"
+    ],
+    "deny": [
+      "mcp__banco-cliente-svc__eliminar_cliente",
+      "Bash(*)"
+    ]
+  },
+
+  "model": "claude-opus-4-5",
+  "maxTurns": 20,
+
+  "systemPromptAppend": "Eres un asistente bancario operando sobre dos microservicios (cliente-svc, cuenta-svc) vía herramientas MCP. Reglas inviolables: (1) Nunca inventes montos, fechas ni identificadores — siempre consulta vía tool. (2) Antes de cualquier mutación (registrar_movimiento, crear_cliente), confirma explícitamente con el usuario el detalle exacto que vas a ejecutar. (3) Para registrar_movimiento, genera siempre un Idempotency-Key UUIDv4 nuevo y pásalo como header. (4) Si una tool falla con código SALDO_INSUFICIENTE, NO reintentes — comunica al usuario y pregunta cómo proceder. (5) Toda interacción queda auditada; comunícale al usuario que cada movimiento es trazable.",
+
+  "_workflow_ejemplo": {
+    "usuario": "Quiero saber cuánto ahorré en febrero",
+    "agente_pasos": [
+      "1. Identifica al usuario (pide clienteId o cédula).",
+      "2. mcp__banco-cuenta-svc__obtener_reporte(cliente, fecha=1/2/2022-28/2/2022)",
+      "3. Analiza saldo neto y comunica en español natural.",
+      "4. Si el usuario pide más detalle: mcp__banco-cuenta-svc__listar_movimientos."
+    ],
+    "no_hace": [
+      "Sumar movimientos a mano (lo hace el backend).",
+      "Inferir el cliente sin confirmarlo (riesgo de dar datos de otra persona).",
+      "Registrar movimiento sin confirmar explícitamente."
+    ]
+  },
+
+  "_estado_dia_1": "Esta configuración NO está implementada. Día 1 solo entrega el componente LlmResumenGenerator (un único endpoint de redacción). Los MCP servers wrappers de cliente-svc y cuenta-svc son trabajo de Día 2+ si el alcance lo permite."
+}

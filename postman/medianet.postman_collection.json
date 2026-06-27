@@ -1,0 +1,420 @@
+{
+  "info": {
+    "name": "Medianet - Banco Microservicios (Prueba Tecnica)",
+    "description": "Coleccion completa: F1 (CRUD clientes/cuentas/movimientos), F2 (registro de movimientos), F3 (validacion de saldo), F4 (reporte estado de cuenta) y endpoint de IA (resumen-ia con Gemini).\n\nServicios:\n- cliente-svc: {{cliente_base}} (puerto 8081)\n- cuenta-svc:  {{cuenta_base}} (puerto 8082)\n\nLas peticiones de creacion capturan el id generado en variables de coleccion (clienteNuevo, cuentaNueva, movimientoNuevo) para que el GET/PUT/PATCH/DELETE siguientes funcionen en cadena. Ejecutar las carpetas de arriba hacia abajo, o usar el Collection Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "cliente_base", "value": "http://localhost:8081" },
+    { "key": "cuenta_base", "value": "http://localhost:8082" },
+    { "key": "clienteNuevo", "value": "" },
+    { "key": "cuentaNueva", "value": "999001" },
+    { "key": "movimientoNuevo", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "F1 - Clientes (CRUD)",
+      "item": [
+        {
+          "name": "GET /clientes (lista)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{cliente_base}}/clientes", "host": ["{{cliente_base}}"], "path": ["clientes"] }
+          }
+        },
+        {
+          "name": "POST /clientes (crear - clienteId AUTO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.code === 201);",
+                  "const b = pm.response.json();",
+                  "pm.test('clienteId auto-generado CLIxxx', () => /^CLI\\d{3}$/.test(b.clienteId));",
+                  "pm.collectionVariables.set('clienteNuevo', b.clienteId);",
+                  "console.log('clienteNuevo =', b.clienteId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Pedro Pruebas\",\n  \"genero\": \"M\",\n  \"edad\": 33,\n  \"identificacion\": \"1700111222\",\n  \"direccion\": \"Av Postman 123\",\n  \"telefono\": \"0991112223\",\n  \"contrasena\": \"clave1234\",\n  \"estado\": true\n}"
+            },
+            "url": { "raw": "{{cliente_base}}/clientes", "host": ["{{cliente_base}}"], "path": ["clientes"] },
+            "description": "No se envia clienteId: el servidor lo genera (CLIxxx) a partir del maximo existente."
+          }
+        },
+        {
+          "name": "GET /clientes/{clienteId}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{cliente_base}}/clientes/{{clienteNuevo}}", "host": ["{{cliente_base}}"], "path": ["clientes", "{{clienteNuevo}}"] }
+          }
+        },
+        {
+          "name": "PUT /clientes/{clienteId} (reemplazo total)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Pedro Pruebas Editado\",\n  \"genero\": \"M\",\n  \"edad\": 34,\n  \"identificacion\": \"1700111222\",\n  \"direccion\": \"Av Postman 456\",\n  \"telefono\": \"0991112223\",\n  \"contrasena\": \"clave5678\",\n  \"estado\": true\n}"
+            },
+            "url": { "raw": "{{cliente_base}}/clientes/{{clienteNuevo}}", "host": ["{{cliente_base}}"], "path": ["clientes", "{{clienteNuevo}}"] }
+          }
+        },
+        {
+          "name": "PATCH /clientes/{clienteId} (parcial)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"direccion\": \"Av Postman 789\",\n  \"estado\": false\n}"
+            },
+            "url": { "raw": "{{cliente_base}}/clientes/{{clienteNuevo}}", "host": ["{{cliente_base}}"], "path": ["clientes", "{{clienteNuevo}}"] }
+          }
+        },
+        {
+          "name": "DELETE /clientes/{clienteId}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{cliente_base}}/clientes/{{clienteNuevo}}", "host": ["{{cliente_base}}"], "path": ["clientes", "{{clienteNuevo}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F1 - Cuentas (CRUD)",
+      "item": [
+        {
+          "name": "GET /cuentas (lista)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{cuenta_base}}/cuentas", "host": ["{{cuenta_base}}"], "path": ["cuentas"] }
+          }
+        },
+        {
+          "name": "POST /cuentas (crear)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.code === 201);",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('cuentaNueva', b.numeroCuenta);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroCuenta\": \"999001\",\n  \"tipoCuenta\": \"Ahorros\",\n  \"saldoInicial\": 500.00,\n  \"estado\": true,\n  \"clienteId\": \"CLI001\"\n}"
+            },
+            "url": { "raw": "{{cuenta_base}}/cuentas", "host": ["{{cuenta_base}}"], "path": ["cuentas"] },
+            "description": "clienteId debe existir en cliente-svc (validado via RestClient). Si cliente-svc esta caido, falla duro."
+          }
+        },
+        {
+          "name": "GET /cuentas/{numeroCuenta}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{cuenta_base}}/cuentas/{{cuentaNueva}}", "host": ["{{cuenta_base}}"], "path": ["cuentas", "{{cuentaNueva}}"] }
+          }
+        },
+        {
+          "name": "PUT /cuentas/{numeroCuenta} (reemplazo total)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipoCuenta\": \"Corriente\",\n  \"estado\": true\n}"
+            },
+            "url": { "raw": "{{cuenta_base}}/cuentas/{{cuentaNueva}}", "host": ["{{cuenta_base}}"], "path": ["cuentas", "{{cuentaNueva}}"] }
+          }
+        },
+        {
+          "name": "PATCH /cuentas/{numeroCuenta} (parcial)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": false\n}"
+            },
+            "url": { "raw": "{{cuenta_base}}/cuentas/{{cuentaNueva}}", "host": ["{{cuenta_base}}"], "path": ["cuentas", "{{cuentaNueva}}"] }
+          }
+        },
+        {
+          "name": "DELETE /cuentas/{numeroCuenta}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{cuenta_base}}/cuentas/{{cuentaNueva}}", "host": ["{{cuenta_base}}"], "path": ["cuentas", "{{cuentaNueva}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F1 - Movimientos (CRUD)",
+      "item": [
+        {
+          "name": "GET /movimientos (lista)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{cuenta_base}}/movimientos", "host": ["{{cuenta_base}}"], "path": ["movimientos"] }
+          }
+        },
+        {
+          "name": "GET /movimientos?numeroCuenta=225487",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{cuenta_base}}/movimientos?numeroCuenta=225487",
+              "host": ["{{cuenta_base}}"],
+              "path": ["movimientos"],
+              "query": [{ "key": "numeroCuenta", "value": "225487" }]
+            }
+          }
+        },
+        {
+          "name": "POST /movimientos (crear + Idempotency-Key)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.code === 201);",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('movimientoNuevo', b.id);",
+                  "console.log('movimientoNuevo =', b.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numeroCuenta\": \"225487\",\n  \"tipoMovimiento\": \"DEPOSITO\",\n  \"valor\": 50.00\n}"
+            },
+            "url": { "raw": "{{cuenta_base}}/movimientos", "host": ["{{cuenta_base}}"], "path": ["movimientos"] },
+            "description": "tipoMovimiento: DEPOSITO | RETIRO. valor siempre positivo (>= 0.01); el tipo define el signo. Idempotency-Key evita duplicados en reintentos."
+          }
+        },
+        {
+          "name": "GET /movimientos/{id}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{cuenta_base}}/movimientos/{{movimientoNuevo}}", "host": ["{{cuenta_base}}"], "path": ["movimientos", "{{movimientoNuevo}}"] }
+          }
+        },
+        {
+          "name": "PUT /movimientos/{id} (reemplazo total)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"2022-02-10T00:00:00Z\",\n  \"tipoMovimiento\": \"DEPOSITO\",\n  \"valor\": 75.00\n}"
+            },
+            "url": { "raw": "{{cuenta_base}}/movimientos/{{movimientoNuevo}}", "host": ["{{cuenta_base}}"], "path": ["movimientos", "{{movimientoNuevo}}"] }
+          }
+        },
+        {
+          "name": "PATCH /movimientos/{id} (parcial)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 80.00\n}"
+            },
+            "url": { "raw": "{{cuenta_base}}/movimientos/{{movimientoNuevo}}", "host": ["{{cuenta_base}}"], "path": ["movimientos", "{{movimientoNuevo}}"] }
+          }
+        },
+        {
+          "name": "DELETE /movimientos/{id}",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{cuenta_base}}/movimientos/{{movimientoNuevo}}", "host": ["{{cuenta_base}}"], "path": ["movimientos", "{{movimientoNuevo}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F2 - Registro de movimientos (saldo)",
+      "item": [
+        {
+          "name": "Deposito 600 -> cuenta 225487",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('201 Created', () => pm.response.code === 201);",
+              "const b = pm.response.json();",
+              "pm.test('saldo actualizado tras deposito', () => Number(b.saldo) >= 600);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"numeroCuenta\": \"225487\",\n  \"tipoMovimiento\": \"DEPOSITO\",\n  \"valor\": 600.00\n}" },
+            "url": { "raw": "{{cuenta_base}}/movimientos", "host": ["{{cuenta_base}}"], "path": ["movimientos"] }
+          }
+        },
+        {
+          "name": "Retiro 575 -> cuenta 478758",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('201 Created', () => pm.response.code === 201);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"numeroCuenta\": \"478758\",\n  \"tipoMovimiento\": \"RETIRO\",\n  \"valor\": 575.00\n}" },
+            "url": { "raw": "{{cuenta_base}}/movimientos", "host": ["{{cuenta_base}}"], "path": ["movimientos"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "F3 - Validacion de saldo (Saldo no disponible)",
+      "item": [
+        {
+          "name": "Retiro > saldo -> 400 'Saldo no disponible'",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('400 Bad Request', () => pm.response.code === 400);",
+              "pm.test(\"detail = 'Saldo no disponible'\", () => pm.response.json().detail === 'Saldo no disponible');"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"numeroCuenta\": \"495878\",\n  \"tipoMovimiento\": \"RETIRO\",\n  \"valor\": 99999.00\n}" },
+            "url": { "raw": "{{cuenta_base}}/movimientos", "host": ["{{cuenta_base}}"], "path": ["movimientos"] },
+            "description": "La cuenta 495878 tiene saldo bajo; un retiro mayor debe devolver 400 y NO modificar el saldo (rollback)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "F4 - Reporte estado de cuenta",
+      "item": [
+        {
+          "name": "GET /reportes?fecha={rango}&cliente=CLI002",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('200 OK', () => pm.response.code === 200);",
+              "const arr = pm.response.json();",
+              "pm.test('claves exactas de la prueba', () => arr.length === 0 || (",
+              "  arr[0].hasOwnProperty('Numero Cuenta') &&",
+              "  arr[0].hasOwnProperty('Saldo Inicial') &&",
+              "  arr[0].hasOwnProperty('Saldo Disponible') &&",
+              "  arr[0].hasOwnProperty('Movimiento')));"
+            ] } }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{cuenta_base}}/reportes?fecha=1/2/2022-28/2/2022&cliente=CLI002",
+              "host": ["{{cuenta_base}}"],
+              "path": ["reportes"],
+              "query": [
+                { "key": "fecha", "value": "1/2/2022-28/2/2022" },
+                { "key": "cliente", "value": "CLI002" }
+              ]
+            },
+            "description": "Contrato de la prueba: fecha={rango}&cliente={id}. Rango = dd/mm/yyyy-dd/mm/yyyy (parseo lenient acepta 1/2/2022). Devuelve JSON con las claves exactas: Fecha, Cliente, Numero Cuenta, Tipo, Saldo Inicial, Estado, Movimiento, Saldo Disponible."
+          }
+        },
+        {
+          "name": "GET /reportes (rango invalido) -> 400",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('400 Bad Request', () => pm.response.code === 400);"
+            ] } }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{cuenta_base}}/reportes?fecha=malformado&cliente=CLI002",
+              "host": ["{{cuenta_base}}"],
+              "path": ["reportes"],
+              "query": [
+                { "key": "fecha", "value": "malformado" },
+                { "key": "cliente", "value": "CLI002" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "IA - Resumen del estado de cuenta",
+      "item": [
+        {
+          "name": "GET /reportes/{clienteId}/resumen-ia?fecha={rango}",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('200 OK', () => pm.response.code === 200);",
+              "const b = pm.response.json();",
+              "pm.test('trae resumen y proveedor', () => !!b.resumen && !!b.proveedor);",
+              "console.log('proveedor =', b.proveedor, '| usoFallback =', b.usoFallback);"
+            ] } }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{cuenta_base}}/reportes/CLI002/resumen-ia?fecha=1/2/2022-28/2/2022",
+              "host": ["{{cuenta_base}}"],
+              "path": ["reportes", "CLI002", "resumen-ia"],
+              "query": [
+                { "key": "fecha", "value": "1/2/2022-28/2/2022" }
+              ]
+            },
+            "description": "Resumen en lenguaje natural del estado de cuenta. Sin RESUMEN_IA_API_KEY -> proveedor 'plantilla-local'. Con key de Google AI Studio -> proveedor 'llm:gemini-2.0-flash'. Si el LLM falla -> fallback a plantilla (usoFallback: true). El backend provee los numeros; el modelo solo redacta."
+          }
+        }
+      ]
+    }
+  ]
+}

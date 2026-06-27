@@ -1,0 +1,52 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: cuenta-svc
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/banco?currentSchema=cuenta}
+    username: ${SPRING_DATASOURCE_USERNAME:banco}
+    password: ${SPRING_DATASOURCE_PASSWORD:banco}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    defer-datasource-initialization: true
+    properties:
+      hibernate:
+        default_schema: ${SPRING_JPA_PROPERTIES_HIBERNATE_DEFAULT_SCHEMA:cuenta}
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+  sql:
+    init:
+      mode: always
+      continue-on-error: false
+
+cliente-svc:
+  base-url: ${CLIENTE_SVC_BASE_URL:http://localhost:8081}
+
+# Generador de resumen-ia. Si no hay API key, se usa el fallback determinístico
+# de plantilla y la API responde igualmente. Proveedor: Google Gemini
+# (Generative Language API). La key se obtiene en Google AI Studio.
+resumen-ia:
+  api-key: ${RESUMEN_IA_API_KEY:}
+  base-url: ${RESUMEN_IA_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+  model: ${RESUMEN_IA_MODEL:gemini-2.0-flash}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

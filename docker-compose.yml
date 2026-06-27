@@ -1,0 +1,100 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: banco-postgres
+    environment:
+      POSTGRES_DB: banco
+      POSTGRES_USER: banco
+      POSTGRES_PASSWORD: banco
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U banco -d banco"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - banco-net
+
+  cliente-svc:
+    build:
+      context: ./cliente-svc
+      dockerfile: Dockerfile
+    container_name: cliente-svc
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/banco?currentSchema=cliente
+      SPRING_DATASOURCE_USERNAME: banco
+      SPRING_DATASOURCE_PASSWORD: banco
+      SPRING_JPA_PROPERTIES_HIBERNATE_DEFAULT_SCHEMA: cliente
+      SERVER_PORT: 8081
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    networks:
+      - banco-net
+
+  cuenta-svc:
+    build:
+      context: ./cuenta-svc
+      dockerfile: Dockerfile
+    container_name: cuenta-svc
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cliente-svc:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/banco?currentSchema=cuenta
+      SPRING_DATASOURCE_USERNAME: banco
+      SPRING_DATASOURCE_PASSWORD: banco
+      SPRING_JPA_PROPERTIES_HIBERNATE_DEFAULT_SCHEMA: cuenta
+      CLIENTE_SVC_BASE_URL: http://cliente-svc:8081
+      SERVER_PORT: 8082
+      # resumen-ia: si RESUMEN_IA_API_KEY no está set, se usa el fallback de plantilla.
+      # Proveedor: Google Gemini (key gratis en https://aistudio.google.com/app/apikey)
+      RESUMEN_IA_API_KEY: ${RESUMEN_IA_API_KEY:-}
+      RESUMEN_IA_BASE_URL: ${RESUMEN_IA_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+      RESUMEN_IA_MODEL: ${RESUMEN_IA_MODEL:-gemini-2.0-flash}
+    ports:
+      - "8082:8082"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health | grep -q UP || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    networks:
+      - banco-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: banco-frontend
+    depends_on:
+      cliente-svc:
+        condition: service_healthy
+      cuenta-svc:
+        condition: service_healthy
+    ports:
+      - "4200:80"
+    networks:
+      - banco-net
+
+networks:
+  banco-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
